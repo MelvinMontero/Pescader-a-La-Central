@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import {
+  getCategoriaProductoCount,
+  getNegocio,
+  getParametrosLegales,
+  getProductoCount,
+} from '@/shared/db';
+import type { Negocio, ParametrosLegales } from '@/shared/db/types';
+
+interface DbStats {
+  negocio: Negocio | null;
+  parametros: ParametrosLegales | null;
+  categoriasCount: number;
+  productosCount: number;
+}
+
+export default function Home() {
+  const [stats, setStats] = useState<DbStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [negocio, parametros, categoriasCount, productosCount] = await Promise.all([
+          getNegocio(),
+          getParametrosLegales(),
+          getCategoriaProductoCount(),
+          getProductoCount(),
+        ]);
+        setStats({ negocio, parametros, categoriasCount, productosCount });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Error desconocido');
+      }
+    })();
+  }, []);
+
+  if (error) {
+    return (
+      <SafeAreaView className="flex-1 bg-white dark:bg-gray-900">
+        <View className="flex-1 items-center justify-center p-6">
+          <Text className="text-lg font-bold text-danger-600">Error al cargar datos</Text>
+          <Text className="mt-2 text-center text-gray-600 dark:text-gray-400">{error}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!stats) {
+    return (
+      <SafeAreaView className="flex-1 bg-white dark:bg-gray-900">
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#0e7490" />
+          <Text className="mt-3 text-gray-600 dark:text-gray-400">Cargando…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView className="flex-1 bg-white dark:bg-gray-900">
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Text className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+          Pescadería La Central
+        </Text>
+        <Text className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          Fase 1 — Setup + DB completado
+        </Text>
+
+        <View className="mt-6 rounded-2xl bg-brand-50 dark:bg-brand-900 p-4">
+          <Text className="text-base font-semibold text-brand-700 dark:text-brand-200">
+            Estado del sistema
+          </Text>
+          <View className="mt-3 gap-2">
+            <Row label="Negocio configurado" value={stats.negocio?.configurado === 1 ? 'Sí' : 'No (pendiente wizard)'} />
+            <Row label="Categorías de producto" value={String(stats.categoriasCount)} />
+            <Row label="Productos en catálogo" value={String(stats.productosCount)} />
+            <Row
+              label="Parámetros legales 2026"
+              value={stats.parametros ? `Cargados (CCSS ${stats.parametros.patrono_total}% / ${stats.parametros.obrero_total}%)` : 'No cargados'}
+            />
+          </View>
+        </View>
+
+        <View className="mt-4 rounded-2xl border border-gray-200 dark:border-gray-700 p-4">
+          <Text className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Próximos pasos (Fase 2)
+          </Text>
+          <Text className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            • Wizard de configuración inicial{'\n'}
+            • Catálogo de productos con IVA por CBT{'\n'}
+            • Sistema de lotes con FEFO{'\n'}
+            • Registro de ventas por peso variable
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-row justify-between">
+      <Text className="text-sm text-gray-600 dark:text-gray-400">{label}</Text>
+      <Text className="text-sm font-medium text-gray-900 dark:text-gray-100">{value}</Text>
+    </View>
+  );
+}
